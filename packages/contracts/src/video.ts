@@ -37,7 +37,7 @@ export const VideoMetadataSchema = z.object({
   pixelFormat: z.string().optional(),
   color: ColorMetadataSchema.optional(),
   rotation: z.string().optional(),
-  tags: z.record(z.string()).optional(),
+  tags: z.record(z.string(), z.string()).optional(),
   webFriendly: z.boolean(),
   warnings: z.array(z.string())
 });
