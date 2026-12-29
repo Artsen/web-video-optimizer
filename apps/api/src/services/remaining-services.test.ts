@@ -170,18 +170,20 @@ function job(root: string, overrides: Partial<JobEntity> = {}): JobEntity {
   };
 }
 
-function zipEntryNames(buffer: Buffer): string[] {
-  const names: string[] = [];
+function zipEntries(buffer: Buffer): Map<string, Buffer> {
+  const entries = new Map<string, Buffer>();
   let offset = 0;
   while (offset < buffer.length - 4) {
     if (buffer.readUInt32LE(offset) !== 0x04034b50) break;
     const compressedSize = buffer.readUInt32LE(offset + 18);
     const nameLength = buffer.readUInt16LE(offset + 26);
     const extraLength = buffer.readUInt16LE(offset + 28);
-    names.push(buffer.subarray(offset + 30, offset + 30 + nameLength).toString("utf8"));
-    offset += 30 + nameLength + extraLength + compressedSize;
+    const name = buffer.subarray(offset + 30, offset + 30 + nameLength).toString("utf8");
+    const start = offset + 30 + nameLength + extraLength;
+    entries.set(name, buffer.subarray(start, start + compressedSize));
+    offset = start + compressedSize;
   }
-  return names;
+  return entries;
 }
 
 function makeJobService(root: string) {
@@ -741,7 +743,8 @@ describe("PackageService", () => {
     jobs.set(captions);
     await writeFile(encode.outputPath!, "video");
     await writeFile(poster.outputPath!, "poster");
-    await writeFile(captions.outputPath!, "WEBVTT\n\n00:00:00.000 --> 00:00:01.000\nHello\n[BLANK_AUDIO]");
+    const vtt = "WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nHello.\n\n00:00:05.000 --> 00:00:06.000\nHello.\n";
+    await writeFile(captions.outputPath!, vtt);
     await writeFile(captions.sidecarPath!, "1\n00:00:00,000 --> 00:00:01,000\nHello");
 
     const result = await packageService.createPackageJob(source.id, {
@@ -763,7 +766,8 @@ describe("PackageService", () => {
       settings: expect.any(Object)
     });
     const zip = await readFile(jobs.get(result.job!.id)!.outputPath!);
-    expect(zipEntryNames(zip)).toEqual([
+    const entries = zipEntries(zip);
+    expect([...entries.keys()]).toEqual([
       "optimized.mp4",
       "poster.webp",
       "captions.vtt",
@@ -772,6 +776,9 @@ describe("PackageService", () => {
       "embed.html",
       "README.txt"
     ]);
+    expect(entries.get("captions.vtt")?.toString()).toBe(vtt);
+    expect(entries.get("demo-transcript.txt")?.toString()).toBe("Hello.\nHello.");
+    expect(entries.get("embed.html")?.toString()).toContain("const inlineVtt = " + JSON.stringify(vtt));
     expect(persistence.saves).toBeGreaterThan(0);
   });
 

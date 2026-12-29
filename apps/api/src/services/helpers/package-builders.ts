@@ -121,8 +121,11 @@ export function cleanCaptionText(text: string): string {
     .map((line) => line.trim())
     .filter((line) => !/^\[(?:BLANK_AUDIO|MUSIC|SILENCE|NOISE|APPLAUSE|LAUGHTER)\]$/i.test(line))
     .filter((line) => {
-      if (!line || line.includes("-->") || /^WEBVTT\b/i.test(line) || /^NOTE\b/i.test(line) || /^\d+$/.test(line))
+      if (line.includes("-->")) {
+        seen.clear();
         return true;
+      }
+      if (!line || /^WEBVTT\b/i.test(line) || /^NOTE\b/i.test(line) || /^\d+$/.test(line)) return true;
       const key = line.toLowerCase();
       if (seen.has(key)) return false;
       seen.add(key);

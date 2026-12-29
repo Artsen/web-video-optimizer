@@ -18,10 +18,16 @@ describe("package builders", () => {
     expect(isoDuration(65)).toBe("PT1M5S");
   });
 
-  it("extracts and cleans transcript text", () => {
+  it("removes duplicate lines within one cue when cleaning captions", () => {
     const vtt = "WEBVTT\n\n00:00.000 --> 00:01.000\nHello\n[BLANK_AUDIO]\nHello\n";
 
     expect(transcriptFromVtt(vtt)).toBe("Hello\nHello");
     expect(cleanCaptionText(vtt)).toBe("WEBVTT\n\n00:00.000 --> 00:01.000\nHello\n");
+  });
+
+  it("preserves repeated lines and their case across timed cues", () => {
+    const vtt = "WEBVTT\n\n00:00.000 --> 00:01.000\nHello\nAgain\n\n00:02.000 --> 00:03.000\nHello\nAGAIN\n";
+
+    expect(cleanCaptionText(vtt)).toBe(vtt);
   });
 });
